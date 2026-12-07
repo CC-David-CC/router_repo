@@ -1,0 +1,19 @@
+[Unit]
+Description=OpenAI-compatible fleet chat router
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+DynamicUser=yes
+StateDirectory=fleet-router
+WorkingDirectory=/var/lib/fleet-router
+EnvironmentFile=/etc/fleet-router/router.env
+LoadCredential=fleet-client-key:/etc/fleet-router/client-key
+Environment=LITELLM_LOCAL_MODEL_COST_MAP=True
+Environment=LITELLM_TELEMETRY=False
+ExecStart=/opt/fleet-router/.venv/bin/litellm --config /opt/fleet-router/config.yaml --host ${FLEET_BIND} --port ${FLEET_PORT} --num_workers 1
+Restart=on-failure
+RestartSec=4
+
+[Install]
+WantedBy=multi-user.target
