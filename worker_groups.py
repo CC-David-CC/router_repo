@@ -1,0 +1,40 @@
+"""Attach host-placement tags to existing LiteLLM deployment slots."""
+import argparse
+import json
+import os
+from pathlib import Path
+
+import yaml
+
+
+def configure(config, groups):
+    deployments = {d["model_info"]["id"]: d for d in config["model_list"]}
+    if len(deployments) != len(config["model_list"]):
+        raise ValueError("Duplicate LiteLLM deployment ID")
+    used = set()
+    for name, group in groups.items():
+        for ident in group["deployments"]:
+            dep = deployments.get(ident)
+            if not dep or dep["model_name"] != group["tier"] or ident in used:
+                raise ValueError(f"Deployment {ident} cannot serve {name}")
+            if dep["model_info"].get("allow_fail_open") is True:
+                raise ValueError(f"Placement requires fail-closed routing for {ident}")
+            used.add(ident)
+            tags = dep["litellm_params"].setdefault("tags", [])
+            if name not in tags:
+                tags.append(name)
+    config.setdefault("router_settings", {})["enable_tag_filtering"] = True
+    return config
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("existing", type=Path)
+    parser.add_argument("groups", type=Path)
+    parser.add_argument("candidate", type=Path)
+    opts = parser.parse_args()
+    data = configure(yaml.safe_load(opts.existing.read_text()), json.loads(opts.groups.read_text()))
+    # The source may contain private endpoints and credentials. Keep the candidate private.
+    fd = os.open(opts.candidate, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(fd, "w") as stream:
+        yaml.safe_dump(data, stream, sort_keys=False)

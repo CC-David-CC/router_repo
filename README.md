@@ -66,3 +66,9 @@ Run `.venv/bin/python tests/smoke.py` to start an isolated proxy with three mock
 A relay in front of a worker can keep the worker generating after the API client disconnects. For a Linux HTTP/1.1 pool that owns both connections, wrap the upstream request and response copy in `pool_relay.cancel_on_disconnect(downstream_socket, upstream_socket)`. Start watching before waiting for response headers so an interrupted prefill can stop too. A disconnect shuts down the worker socket. Keep the slot unavailable until its health probe confirms it is idle. This applies to full-duplex clients such as LiteLLM. A caller deliberately half-closing its sending socket also signals cancellation.
 
 The local pool adapter is shown in [the integration patch](examples/local-pool-disconnect.patch). Apply it to the matching pool gateway, install `pool_relay.py` next to the gateway, and run `python3 -m unittest discover -s tests -p test_pool_relay.py`.
+
+### Select a host and processor
+
+The [Qwen4 group map](examples/qwen4-worker-groups.json) gives nine names to fourteen existing deployment slots. Speed shortcuts continue to use the same slots. Generate a private router configuration with `python worker_groups.py EXISTING.yaml examples/qwen4-worker-groups.json CANDIDATE.yaml`. The command requires the deployment IDs in the existing router to match the manifest.
+
+A trusted gateway translates the public group name to its existing speed model and sets a required LiteLLM tag, for example `"metadata":{"tags":["&qwen4-llm-49-cpu"]}`. Verify the returned `x-litellm-model-id` against the selected group's deployment IDs. Each R730 group can use any one of its member slots. Keep ordinary tier traffic on the same router process so placement shares capacity accounting.
