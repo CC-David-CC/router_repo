@@ -34,5 +34,6 @@ litellm_settings:
   cache: false
   telemetry: false
 general_settings:
+  cancel_on_disconnect: true
   master_key: os.environ/LITELLM_MASTER_KEY
   custom_auth: fleet_auth.authenticate

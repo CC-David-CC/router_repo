@@ -63,6 +63,8 @@ Run `.venv/bin/python tests/smoke.py` to start an isolated proxy with three mock
 
 ### Forwarding client cancellations through a local worker pool
 
+Set `general_settings.cancel_on_disconnect: true` in the LiteLLM configuration. This also forwards a disconnect while the worker is waiting to send its first response headers. In the private wallet rehearsal, a request reserved credit and reached an occupied worker queue. Closing the Responses client released the reservation with zero model executions, zero posted charges and zero pending reviews.
+
 A relay in front of a worker can keep the worker generating after the API client disconnects. For a Linux HTTP/1.1 pool that owns both connections, wrap the upstream request and response copy in `pool_relay.cancel_on_disconnect(downstream_socket, upstream_socket)`. Start watching before waiting for response headers so an interrupted prefill can stop too. A disconnect shuts down the worker socket. Keep the slot unavailable until its health probe confirms it is idle. This applies to full-duplex clients such as LiteLLM. A caller deliberately half-closing its sending socket also signals cancellation.
 
 The local pool adapter is shown in [the integration patch](examples/local-pool-disconnect.patch). Apply it to the matching pool gateway, install `pool_relay.py` next to the gateway, and run `python3 -m unittest discover -s tests -p test_pool_relay.py`.

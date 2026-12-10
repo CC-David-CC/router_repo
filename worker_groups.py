@@ -29,6 +29,7 @@ def configure(config, groups):
                 dep["litellm_params"].setdefault("timeout", 890)
                 dep["litellm_params"].setdefault("stream_timeout", 890)
     config.setdefault("router_settings", {})["enable_tag_filtering"] = True
+    config.setdefault("general_settings", {})["cancel_on_disconnect"] = True
     return config
 
 

@@ -15,6 +15,7 @@ class WorkerGroupsTest(unittest.TestCase):
         self.assertEqual(len(groups), 9)
         self.assertEqual(len(entries), 14)
         configure(config, groups)
+        self.assertTrue(config["general_settings"]["cancel_on_disconnect"])
         for entry in entries:
             params = entry["litellm_params"]
             if any(tag.endswith("-cpu") for tag in params["tags"]):
