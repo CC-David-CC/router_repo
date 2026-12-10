@@ -23,6 +23,11 @@ def configure(config, groups):
             tags = dep["litellm_params"].setdefault("tags", [])
             if name not in tags:
                 tags.append(name)
+            if name.endswith("-cpu"):
+                # Even a normal QCodex system prompt can take six minutes
+                # before the first output token on a cold CPU.
+                dep["litellm_params"].setdefault("timeout", 890)
+                dep["litellm_params"].setdefault("stream_timeout", 890)
     config.setdefault("router_settings", {})["enable_tag_filtering"] = True
     return config
 

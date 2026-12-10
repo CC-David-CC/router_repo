@@ -15,6 +15,12 @@ class WorkerGroupsTest(unittest.TestCase):
         self.assertEqual(len(groups), 9)
         self.assertEqual(len(entries), 14)
         configure(config, groups)
+        for entry in entries:
+            params = entry["litellm_params"]
+            if any(tag.endswith("-cpu") for tag in params["tags"]):
+                self.assertEqual(params["stream_timeout"], 890)
+            else:
+                self.assertNotIn("stream_timeout", params)
         self.assertEqual(configure(copy.deepcopy(config), groups), config)
         self.assertEqual(len(config["model_list"]), 14)
         wrong = {**groups, "duplicate": next(iter(groups.values()))}
