@@ -1,0 +1,57 @@
+--- gateway.py
++++ gateway.py
+@@ -9,6 +9,7 @@
+ from threading import Lock, Thread
+ import time
+ 
++from pool_relay import cancel_on_disconnect
+ from settings import CONTEXTS, FAST, GATEWAY_PORT, LAN_NETWORK, WORKERS
+ 
+ 
+@@ -196,33 +197,26 @@
+     def proxy(self, slot, body):
+         worker = HTTPConnection("127.0.0.1", slot.port, timeout=3)
+         sent_headers = False
+-        client_connected = True
+         completed = False
++        cancelled = None
+         try:
+             worker.connect()
+             worker.sock.settimeout(7200)
+-            worker.request("POST", self.path, body=body, headers={"Content-Type": "application/json"})
+-            upstream = worker.getresponse()
+-            headers = {"X-Worker": slot.name, "X-Pool": slot.model}
+-            for key in ("Content-Length", "Retry-After"):
+-                if value := upstream.getheader(key):
+-                    headers[key] = value
+-            sent_headers = True
+-            try:
+-                self.response_headers(upstream.status, upstream.getheader("Content-Type", "application/json"), headers)
+-            except OSError:
+-                client_connected = False
+-            while chunk := upstream.read1(16384):
+-                if client_connected:
+-                    try:
++            with cancel_on_disconnect(self.connection, worker.sock) as cancelled:
++                worker.request("POST", self.path, body=body, headers={"Content-Type": "application/json"})
++                with worker.getresponse() as upstream:
++                    headers = {"X-Worker": slot.name, "X-Pool": slot.model}
++                    for key in ("Content-Length", "Retry-After"):
++                        if value := upstream.getheader(key):
++                            headers[key] = value
++                    sent_headers = True
++                    self.response_headers(upstream.status, upstream.getheader("Content-Type", "application/json"), headers)
++                    while chunk := upstream.read1(16384):
+                         self.wfile.write(chunk)
+                         self.wfile.flush()
+-                    except OSError:
+-                        # Drain the upstream stream so a disconnected client cannot free a busy worker.
+-                        client_connected = False
+-            completed = upstream.status not in (429, 503)
++                    completed = not cancelled.is_set() and upstream.status not in (429, 503)
+         except (OSError, HTTPException):
+-            if not sent_headers:
++            if not sent_headers and not (cancelled and cancelled.is_set()):
+                 self.error(502, "Worker connection failed", "worker_error", {"Retry-After": RETRY_AFTER})
+         finally:
+             worker.close()

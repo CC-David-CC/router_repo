@@ -60,3 +60,9 @@ For LAN clients, select a private bind address and restrict access to the intend
 ## Verify the installation
 
 Run `.venv/bin/python tests/smoke.py` to start an isolated proxy with three mock workers on temporary loopback ports. The check lists the public aliases, rejects invalid client credentials, sends a request to a second model family, and holds one chat open until the other standard worker receives a concurrent request.
+
+### Forwarding client cancellations through a local worker pool
+
+A relay in front of a worker can keep the worker generating after the API client disconnects. For a Linux HTTP/1.1 pool that owns both connections, wrap the upstream request and response copy in `pool_relay.cancel_on_disconnect(downstream_socket, upstream_socket)`. Start watching before waiting for response headers so an interrupted prefill can stop too. A disconnect shuts down the worker socket. Keep the slot unavailable until its health probe confirms it is idle. This applies to full-duplex clients such as LiteLLM. A caller deliberately half-closing its sending socket also signals cancellation.
+
+The local pool adapter is shown in [the integration patch](examples/local-pool-disconnect.patch). Apply it to the matching pool gateway, install `pool_relay.py` next to the gateway, and run `python3 -m unittest discover -s tests -p test_pool_relay.py`.
