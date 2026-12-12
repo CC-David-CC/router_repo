@@ -29,3 +29,24 @@ class WorkerGroupsTest(unittest.TestCase):
         wrong = {**groups, "qwen4-duplicate-cpu": next(iter(groups.values()))}
         with self.assertRaises(ValueError):
             configure(config, wrong)
+
+    def test_signed_checkpoint_group_preserves_the_requested_model(self):
+        names = ["qwen4-demo-gpu", "qwen4-demo-cpu", "qwen4-other-cpu"]
+        slots = ["A", "B", "C"]
+        groups = {name: {"deployments": [slot], "checkpoints": slot != "C"}
+                  for name, slot in zip(names, slots)}
+        config = {"model_list": [{"model_info": {"id": slot},
+                                  "litellm_params": {"model": "openai/private"}}
+                                 for slot in slots]}
+        original = copy.deepcopy(config)
+        result = configure(config, groups)
+        self.assertEqual([row["litellm_params"]["model"] for row in result["model_list"]],
+                         ["openai/qwen4-demo-gpu", "openai/qwen4-demo-cpu", "openai/private"])
+        self.assertEqual(configure(copy.deepcopy(result), groups), result)
+        bad = copy.deepcopy(original)
+        bad["model_list"][0]["litellm_params"]["model"] = "unsupported/id"
+        with self.assertRaises(ValueError):
+            configure(bad, groups)
+        groups[names[1]]["checkpoints"] = "false"
+        with self.assertRaises(ValueError):
+            configure(original, groups)

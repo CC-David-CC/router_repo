@@ -1,4 +1,4 @@
-"""Route each fleet slot by its host and processor, preserving the private backend model ID."""
+"""Route each fleet slot by its host and processor, preserving signed checkpoint requests."""
 import argparse
 import json
 import os
@@ -17,6 +17,8 @@ def configure(config, groups):
     for name, group in groups.items():
         if not name.startswith("qwen4-") or not name.endswith(("-cpu", "-gpu")) or not group["deployments"]:
             raise ValueError(f"Invalid worker group {name}")
+        if type(group.get("checkpoints", False)) is not bool:
+            raise ValueError(f"Invalid checkpoint flag for {name}")
         for ident in group["deployments"]:
             dep = deployments.get(ident)
             if not dep or ident in used:
@@ -25,6 +27,10 @@ def configure(config, groups):
                 raise ValueError(f"Placement requires fail-closed routing for {ident}")
             # A pre-existing placement tag must agree with the slot manifest.
             dep["model_name"] = name
+            if group.get("checkpoints"):
+                if not dep["litellm_params"].get("model", "").startswith("openai/"):
+                    raise ValueError(f"Expected a private OpenAI-compatible endpoint for {ident}")
+                dep["litellm_params"]["model"] = "openai/" + name
             used.add(ident)
             tags = dep["litellm_params"].setdefault("tags", [])
             if any(t.startswith("qwen4-") and t != name for t in tags):
