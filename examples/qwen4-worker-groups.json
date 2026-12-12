@@ -1,11 +1,52 @@
 {
-  "qwen4-r730-cpu": {"tier":"qwen4-xslow","deployments":["r730-cpu-slot-1","r730-cpu-slot-2","r730-cpu-slot-3","r730-cpu-slot-4"]},
-  "qwen4-r730-gpu": {"tier":"qwen4-xslow","deployments":["r730-p4-slot-1","r730-p4-slot-2","r730-p4-slot-3"]},
-  "qwen4-monitor-middle-gpu": {"tier":"qwen4-slow","deployments":["monitor-middle-3070"]},
-  "qwen4-llm-79-cpu": {"tier":"qwen4-xslow","deployments":["llm-79-cpu"]},
-  "qwen4-llm-79-gpu": {"tier":"qwen4-slow","deployments":["llm-79-7900xtx"]},
-  "qwen4-llm-49-cpu": {"tier":"qwen4-xslow","deployments":["llm-49-cpu"]},
-  "qwen4-llm-49-gpu": {"tier":"qwen4-fast","deployments":["llm-49-4090"]},
-  "qwen4-llm-60-cpu": {"tier":"qwen4-xslow","deployments":["llm-60-cpu"]},
-  "qwen4-llm-60-gpu": {"tier":"qwen4-xfast","deployments":["llm-60-blackwell"]}
+  "qwen4-r730-cpu": {
+    "deployments": [
+      "r730-cpu-slot-1",
+      "r730-cpu-slot-2",
+      "r730-cpu-slot-3",
+      "r730-cpu-slot-4"
+    ]
+  },
+  "qwen4-r730-gpu": {
+    "deployments": [
+      "r730-p4-slot-1",
+      "r730-p4-slot-2",
+      "r730-p4-slot-3"
+    ]
+  },
+  "qwen4-monitor-middle-gpu": {
+    "deployments": [
+      "monitor-middle-3070"
+    ]
+  },
+  "qwen4-llm-79-cpu": {
+    "deployments": [
+      "llm-79-cpu"
+    ]
+  },
+  "qwen4-llm-79-gpu": {
+    "deployments": [
+      "llm-79-7900xtx"
+    ]
+  },
+  "qwen4-llm-49-cpu": {
+    "deployments": [
+      "llm-49-cpu"
+    ]
+  },
+  "qwen4-llm-49-gpu": {
+    "deployments": [
+      "llm-49-4090"
+    ]
+  },
+  "qwen4-llm-60-cpu": {
+    "deployments": [
+      "llm-60-cpu"
+    ]
+  },
+  "qwen4-llm-60-gpu": {
+    "deployments": [
+      "llm-60-blackwell"
+    ]
+  }
 }

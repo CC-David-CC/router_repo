@@ -1,4 +1,4 @@
-"""Attach host-placement tags to existing LiteLLM deployment slots."""
+"""Route each fleet slot by its host and processor, preserving the private backend model ID."""
 import argparse
 import json
 import os
@@ -11,16 +11,24 @@ def configure(config, groups):
     deployments = {d["model_info"]["id"]: d for d in config["model_list"]}
     if len(deployments) != len(config["model_list"]):
         raise ValueError("Duplicate LiteLLM deployment ID")
+    if not groups:
+        raise ValueError("Empty fleet manifest")
     used = set()
     for name, group in groups.items():
+        if not name.startswith("qwen4-") or not name.endswith(("-cpu", "-gpu")) or not group["deployments"]:
+            raise ValueError(f"Invalid worker group {name}")
         for ident in group["deployments"]:
             dep = deployments.get(ident)
-            if not dep or dep["model_name"] != group["tier"] or ident in used:
+            if not dep or ident in used:
                 raise ValueError(f"Deployment {ident} cannot serve {name}")
             if dep["model_info"].get("allow_fail_open") is True:
                 raise ValueError(f"Placement requires fail-closed routing for {ident}")
+            # A pre-existing placement tag must agree with the slot manifest.
+            dep["model_name"] = name
             used.add(ident)
             tags = dep["litellm_params"].setdefault("tags", [])
+            if any(t.startswith("qwen4-") and t != name for t in tags):
+                raise ValueError(f"Conflicting placement for {ident}")
             if name not in tags:
                 tags.append(name)
             if name.endswith("-cpu"):
@@ -28,7 +36,15 @@ def configure(config, groups):
                 # before the first output token on a cold CPU.
                 dep["litellm_params"].setdefault("timeout", 890)
                 dep["litellm_params"].setdefault("stream_timeout", 890)
-    config.setdefault("router_settings", {})["enable_tag_filtering"] = True
+    # Exclude unregistered slots, including the retired loopback pool.
+    config["model_list"] = [dep for ident, dep in deployments.items() if ident in used]
+    router = config.setdefault("router_settings", {})
+    router["enable_tag_filtering"] = True
+    router["num_retries"] = 0
+    for key in ("fallbacks", "default_fallbacks", "context_window_fallbacks", "content_policy_fallbacks",
+                "model_group_alias"):
+        if router.get(key):
+            raise ValueError(f"Worker placement cannot use {key}")
     config.setdefault("general_settings", {})["cancel_on_disconnect"] = True
     return config
 
